@@ -144,8 +144,18 @@ let
       '';
       emacs = emacsWithPackagesFromUsePackage {
         inherit package;
-        inherit (result) config extraEmacsPackages override;
-        defaultInitFile = true;
+        inherit (result) extraEmacsPackages override;
+        # The parser needs an .org path available during evaluation. Its copy
+        # only discovers packages; the build below retains all source and vars
+        # dependencies, including store paths embedded in the configuration.
+        config = builtins.toFile "config.org" (builtins.unsafeDiscardStringContext result.configText);
+        defaultInitFile = runCommand "default.el" {
+          nativeBuildInputs = [ package ];
+        } ''
+          cp ${result.config} config.org
+          emacs -Q --batch ./config.org -f org-babel-tangle
+          mv config.el $out
+        '';
         alwaysEnsure = true;
         alwaysTangle = true;
       };

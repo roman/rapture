@@ -116,6 +116,58 @@ let
         expected = "Hello nix!";
       };
 
+    "test parser text matches the built configuration in plugin order" = {
+      expr =
+        let
+          result = api.buildConfig plugins;
+        in
+        result.configText == builtins.readFile result.config;
+      expected = true;
+    };
+
+    "test parser text substitutes vars in the same order as replaceVars" = {
+      expr =
+        let
+          plugin = api.mkPlugin {
+            name = "plugin-parser-vars";
+            src = writeTextFile {
+              name = "config.org";
+              text = "@first@ @kept@ @resource@";
+            };
+            vars = {
+              first = "@second@";
+              second = "resolved";
+              kept = null;
+              resource = runtimeInput;
+            };
+          };
+        in
+        {
+          text = plugin.configText;
+          matchesBuild = plugin.configText == builtins.readFile plugin;
+          retainsDependencies = builtins.hasContext plugin.configText;
+        };
+      expected = {
+        text = "resolved @kept@ ${runtimeInput}";
+        matchesBuild = true;
+        retainsDependencies = true;
+      };
+    };
+
+    "test generated sources can provide parser text explicitly" = {
+      expr =
+        let
+          plugin = api.mkPlugin {
+            name = "plugin-explicit-text";
+            src = throw "the parser must not evaluate the generated source";
+            configText = "Hello @user@!";
+            vars.user = "nix";
+          };
+        in
+        plugin.configText;
+      expected = "Hello nix!";
+    };
+
     "test runtime inputs get collected in plugin order" = {
       expr =
         let

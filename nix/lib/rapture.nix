@@ -81,6 +81,9 @@ let
       checkPhase ? null,
       nativeCheckInputs ? [ ],
       src,
+      # Generated sources can supply their text to avoid reading a build output
+      # during package discovery. writeText/writeTextFile already expose it.
+      configText ? src.text or (builtins.readFile src),
     }:
     let
       resolvedSrc = if vars == { } then src else replaceVars src vars;
@@ -107,6 +110,12 @@ let
         # live in passthru so that a plugin adding a check phase through
         # overrideAttrs keeps them.
         passthru = {
+          configText = lib.foldlAttrs (
+            text: name: value:
+            builtins.replaceStrings [ "@${name}@" ] [
+              (if value == null then "@${name}@" else toString value)
+            ] text
+          ) configText vars;
           inherit
             emacsInputs
             rapturePluginInputs
@@ -150,6 +159,7 @@ let
       sortedPlugins = topoSort resolvedPlugins;
 
       config = concatPluginContents sortedPlugins;
+      configText = lib.concatMapStrings (plugin: plugin.configText) sortedPlugins;
       extraEmacsPackages = concatPluginEmacsInputs sortedPlugins;
       buildInputs = concatPluginBuildInputs sortedPlugins;
       runtimeInputs = concatPluginRuntimeInputs sortedPlugins;
@@ -163,6 +173,7 @@ let
         resolvedPlugins
         sortedPlugins
         config
+        configText
         extraEmacsPackages
         buildInputs
         runtimeInputs

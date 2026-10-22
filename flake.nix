@@ -41,6 +41,7 @@
 	};
 
 	checks = {
+	  rapture-bundle-eval = import ./nix/lib/bundle_test.nix { inherit pkgs; };
 	  toposort = inputs.nix-flake-tests.lib.check {
 	    inherit pkgs;
 	    tests = import ./nix/lib/toposort_test.nix {
