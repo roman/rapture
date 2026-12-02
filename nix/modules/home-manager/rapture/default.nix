@@ -10,6 +10,8 @@ let
 in
 {
 
+  imports = [ ./neomacs.nix ];
+
   options.programs.rapture = {
     enable = lib.mkEnableOption (lib.mdDoc "rapture emacs configuration");
 

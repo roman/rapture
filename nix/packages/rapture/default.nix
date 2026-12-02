@@ -174,6 +174,8 @@ let
       postBuild = lib.optionalString (wrapperArgs != [ ]) wrapEntryPoints;
     };
 
+  buildNeomacs = callPackage ./neomacs.nix { inherit buildEmacs; };
+
   plugins = {
     evil = callPackage ./plugins/evil { };
     ai = callPackage ./plugins/ai { };
@@ -200,5 +202,5 @@ stdenv.mkDerivation {
 }
 // {
   inherit (api) mkPlugin;
-  inherit buildEmacs plugins mkEmacsClientApp;
+  inherit buildEmacs buildNeomacs plugins mkEmacsClientApp;
 }

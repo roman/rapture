@@ -29,6 +29,7 @@
 	    # inputs.self.packages would instantiate rapture with this flake's
 	    # pinned nixpkgs, which can differ from the flake applying the overlay.
 	    rapture = final.callPackage ./nix/packages/rapture { };
+	    neomacs = final.callPackage ./nix/packages/neomacs { };
 	  });
 
       perSystem = {inputs', lib, system, pkgs, config, ...}: {
@@ -40,7 +41,9 @@
 	  ];
 	};
 
-	checks = {
+	checks = lib.optionalAttrs (lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.neomacs) {
+          rapture-neomacs = import ./nix/lib/neomacs_test.nix { inherit pkgs; };
+        } // {
 	  rapture-bundle-eval = import ./nix/lib/bundle_test.nix { inherit pkgs; };
 	  toposort = inputs.nix-flake-tests.lib.check {
 	    inherit pkgs;
