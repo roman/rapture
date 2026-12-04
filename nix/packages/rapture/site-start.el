@@ -28,13 +28,18 @@
 
 (require 'package)
 
+(declare-function evil-insert-state "evil-states" (&optional arg) t)
+
 (defun rapture-neomacs--load-configuration ()
   "Load Rapture early enough to register its startup hooks."
   (package-initialize)
   (load "default" nil t))
 
 (when (getenv "RAPTURE_NEOMACS_STARTUP")
-  (add-hook 'before-init-hook #'rapture-neomacs--load-configuration))
+  (add-hook 'before-init-hook #'rapture-neomacs--load-configuration)
+  (with-eval-after-load 'evil
+    ;; The minibuffer inherits Evil normal state in Neoemacs.
+    (add-hook 'minibuffer-setup-hook #'evil-insert-state t)))
 
 ;;; _
 (provide 'rapture-neomacs-startup)

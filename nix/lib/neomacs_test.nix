@@ -12,6 +12,32 @@ let
     '';
   };
   package = pkgs.rapture.buildNeomacs { plugins = [ plugin ]; };
+  evilPlugin = pkgs.rapture.mkPlugin {
+    name = "neomacs-evil-test";
+    src = pkgs.writeText "config.org" ''
+      * Configuration
+      #+begin_src emacs-lisp :tangle yes
+      (use-package evil
+        :init (setq evil-want-minibuffer t)
+        :config (evil-mode 1))
+      #+end_src
+    '';
+  };
+  minibufferCases = [
+    {
+      name = "Neoemacs with Evil";
+      command = "${pkgs.rapture.buildNeomacs { plugins = [ evilPlugin ]; }}/bin/neomacs";
+      wantInsertHook = true;
+    }
+    {
+      name = "GNU Emacs with Evil";
+      command = "${pkgs.rapture.buildEmacs {
+        plugins = [ evilPlugin ];
+        package = pkgs.emacs-nox;
+      }}/bin/emacs --load default";
+      wantInsertHook = false;
+    }
+  ];
 in
 pkgs.runCommand "rapture-neomacs-startup"
   {
@@ -29,6 +55,19 @@ pkgs.runCommand "rapture-neomacs-startup"
     test -x ${package}/bin/neomacsclient
     ${package}/bin/neomacs --batch --eval \
       '(unless (and rapture-neomacs-test-started (string-suffix-p "/neomacs/" user-emacs-directory)) (error "Rapture startup or state isolation failed"))'
+    ${pkgs.lib.concatMapStringsSep "\n" (test: ''
+      ${test.command} --batch --eval \
+        '(let ((insert-hook (memq (quote evil-insert-state) minibuffer-setup-hook)))
+           (unless (and (featurep (quote evil))
+                        (memq (quote evil-initialize) minibuffer-setup-hook))
+             (error "${test.name}: Evil minibuffer setup is missing"))
+           (unless (eq (not (null insert-hook)) ${if test.wantInsertHook then "t" else "nil"})
+             (error "${test.name}: unexpected minibuffer insert hook"))
+           (when insert-hook
+             (unless (memq (quote evil-insert-state)
+                           (cdr (memq (quote evil-initialize) minibuffer-setup-hook)))
+               (error "${test.name}: insert hook must follow Evil initialization"))))'
+    '') minibufferCases}
     ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
       /usr/bin/codesign --verify --deep --strict ${pkgs.neomacs}/Applications/neomacs.app
       test -x "${package}/Applications/Neoemacs.app/Contents/MacOS/launcher"
